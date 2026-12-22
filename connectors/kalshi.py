@@ -5,7 +5,7 @@ from urllib.parse import quote
 import httpx
 
 from .documents import Documents
-from .http import Reader, Response
+from .http import MissingCapture, Response, SourceReader
 from .models import Contract, Listing, Page, check_id, required, select
 
 BASE = "https://external-api.kalshi.com/trade-api/v2"
@@ -36,7 +36,7 @@ def listing(market: dict) -> Listing:
 
 
 class Kalshi:
-    def __init__(self, reader: Reader):
+    def __init__(self, reader: SourceReader):
         self.reader = reader
         self.documents = Documents(reader)
 
@@ -73,10 +73,13 @@ class Kalshi:
         path = f"/markets/{segment(ticker)}"
         try:
             return await self.reader.get(BASE + path)
+        except MissingCapture:
+            # Only successful responses are archived, so the initial 404 is absent.
+            pass
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code != 404:
                 raise
-            return await self.reader.get(BASE + "/historical" + path)
+        return await self.reader.get(BASE + "/historical" + path)
 
     async def get_contract(self, market_id: str, *, event_id: str | None = None) -> Contract:
         response = await self._market(market_id)

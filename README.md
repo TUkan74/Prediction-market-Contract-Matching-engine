@@ -29,6 +29,24 @@ Output is UTF-8 JSON. Diagnostics go to stderr. Choose a new filename for each `
 
 A failed market request exits 1. An enrichment failure preserves available rules and records the problem in `issues`. For `get`, `--strict` writes that snapshot and exits 2 if there are issues or incomplete clarification coverage. A successful strict check describes the supported lookups. It cannot certify that a venue has published every rule or that the outcome is final.
 
+## Offline replay
+
+If a TLS error mentions a DNS walled garden, the network may be filtering the venue.
+Keep certificate checks enabled. To work with existing observations, replace
+`--archive` with `--replay` and give the directory containing `sources.jsonl` or
+the original feasibility probe's `*.request.json` and `*.body` pairs.
+
+```powershell
+& $py -m connectors kalshi --replay captures get KXNHL1PTOTAL-26OCT12OTTNJ-5
+& $py -m connectors polymarket-v1 --replay captures discover
+```
+
+Replay makes no network requests. It keeps original observation times, matches URL and
+query parameters, and verifies recorded hashes. Older probe files have only byte counts,
+so replay computes their hashes locally. Use a separate directory for each run. If a
+request occurs more than once in a manifest, the last entry wins. An uncaptured request
+fails or appears in `issues` for optional evidence. Live mode never substitutes saved data.
+
 ## What to inspect
 
 | Field | Meaning |

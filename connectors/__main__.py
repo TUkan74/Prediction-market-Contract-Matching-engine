@@ -7,16 +7,21 @@ from pathlib import Path
 
 import httpx
 
-from .http import Reader
+from .http import Reader, SourceReader
 from .kalshi import Kalshi
 from .models import Contract
 from .polymarket import Polymarket
+from .replay import Replay
 
 
 def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("venue", choices=["kalshi", "polymarket-v1", "polymarket-v2"])
-    cli.add_argument(
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--replay", type=Path, help="read only saved responses, without network access"
+    )
+    mode.add_argument(
         "--archive", type=Path, help="directory for original bodies and source metadata"
     )
     cli.add_argument("--output", type=Path, help="write JSON to a new UTF-8 file")
@@ -34,21 +39,27 @@ def parser() -> argparse.ArgumentParser:
 
 
 async def collect(args):
+    if args.replay:
+        print(f"Offline replay from {args.replay}", file=sys.stderr)
+        return await read(args, Replay(args.replay))
     async with httpx.AsyncClient(
         timeout=20, headers={"User-Agent": "ContractResearch/0.1"}
     ) as client:
-        reader = Reader(client, args.archive)
-        if args.venue == "kalshi":
-            connector = Kalshi(reader)
-        else:
-            connector = Polymarket(reader, "v2" if args.venue.endswith("v2") else "v1")
-        if args.action == "get":
-            return await connector.get_contract(args.market_id, event_id=args.event_id)
-        if args.historical:
-            if not isinstance(connector, Kalshi):
-                raise ValueError("--historical requires kalshi")
-            return await connector.historical(args.cursor)
-        return await connector.discover(args.cursor, closed=args.closed)
+        return await read(args, Reader(client, args.archive))
+
+
+async def read(args, reader: SourceReader):
+    if args.venue == "kalshi":
+        connector = Kalshi(reader)
+    else:
+        connector = Polymarket(reader, "v2" if args.venue.endswith("v2") else "v1")
+    if args.action == "get":
+        return await connector.get_contract(args.market_id, event_id=args.event_id)
+    if args.historical:
+        if not isinstance(connector, Kalshi):
+            raise ValueError("--historical requires kalshi")
+        return await connector.historical(args.cursor)
+    return await connector.discover(args.cursor, closed=args.closed)
 
 
 def main(argv=None) -> int:

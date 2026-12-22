@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from typing import Protocol
 
 import httpx
 
@@ -24,6 +25,14 @@ class Response:
         if not isinstance(data, expected):
             raise TypeError(f"Expected {expected.__name__} from {self.source.url}")
         return data
+
+
+class MissingCapture(ValueError):
+    """The requested URL was not recorded in an offline archive."""
+
+
+class SourceReader(Protocol):
+    async def get(self, url: str, params: dict | None = None) -> Response: ...
 
 
 def retry_delay(header: str | None, attempt: int) -> float:

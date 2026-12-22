@@ -2,7 +2,7 @@
 
 import httpx
 
-from .http import Reader
+from .http import SourceReader
 from .models import Contract, Note, required
 
 PAGE_SIZE = 100
@@ -38,7 +38,7 @@ def parse_note(row: dict, market: str, parent: str | None) -> Note | None:
     )
 
 
-async def collect_notes(reader: Reader, base: str, snapshot: Contract) -> None:
+async def collect_notes(reader: SourceReader, base: str, snapshot: Contract) -> None:
     notes: dict[str, Note] = {}
     parents = [required(event, "id") for event in snapshot.events]
     incomplete = not parents or any(k.split("/")[0] == "event" for k in snapshot.issues)

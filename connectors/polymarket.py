@@ -7,7 +7,7 @@ from typing import Literal
 import httpx
 
 from .clarifications import collect_notes
-from .http import Reader
+from .http import SourceReader
 from .models import Contract, Listing, Page, check_id, required, select
 
 GAMMA = "https://gamma-api.polymarket.com"
@@ -41,7 +41,7 @@ def strings(value) -> list[str]:
 
 
 class Polymarket:
-    def __init__(self, reader: Reader, version: Literal["v1", "v2"] = "v1"):
+    def __init__(self, reader: SourceReader, version: Literal["v1", "v2"] = "v1"):
         if version not in {"v1", "v2"}:
             raise ValueError("Unsupported protocol")
         self.reader = reader

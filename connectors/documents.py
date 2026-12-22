@@ -6,7 +6,7 @@ from io import BytesIO
 import httpx
 from pypdf import PdfReader
 
-from .http import Reader
+from .http import SourceReader
 from .models import Contract, Document
 
 
@@ -20,7 +20,7 @@ def extract_pages(body: bytes) -> list[str]:
 class Documents:
     """Share successful extractions within one collection run."""
 
-    def __init__(self, reader: Reader):
+    def __init__(self, reader: SourceReader):
         self.reader = reader
         self.cache: dict[str, Document] = {}
         self.locks: dict[str, asyncio.Lock] = {}
