@@ -52,6 +52,7 @@ def test_archived_market_and_both_parent_levels():
     assert c.terms["floor_strike"] == 1
     assert c.settlement["settlement_value_dollars"] == "0.0000"
     assert c.clarification_status == "unsupported"
+    assert set(c.issues) == {"contract_terms_url", "contract_url"}
     assert "historical" in c.sources["market"].url
 
 

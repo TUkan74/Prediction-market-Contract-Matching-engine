@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 import httpx
 
+from .documents import Documents
 from .http import Reader, Response
 from .models import Contract, Listing, Page, check_id, required, select
 
@@ -36,6 +37,7 @@ def listing(market: dict) -> Listing:
 class Kalshi:
     def __init__(self, reader: Reader):
         self.reader = reader
+        self.documents = Documents(reader)
 
     async def discover(self, cursor: str | None = None, *, closed: bool = False) -> Page:
         params = {
@@ -109,6 +111,8 @@ class Kalshi:
             return snapshot
         try:
             snapshot.series = await self._parent(snapshot, "series", series_id, "ticker")
+            for kind in ("contract_terms_url", "contract_url"):
+                await self.documents.attach(snapshot, kind)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["series"] = str(error)
         return snapshot
