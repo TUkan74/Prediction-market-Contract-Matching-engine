@@ -1,4 +1,5 @@
 import asyncio
+import socket
 
 import httpx
 import pytest
@@ -38,3 +39,29 @@ def test_no_redirect_or_retry_past_budget(code):
     with pytest.raises(httpx.HTTPStatusError):
         asyncio.run(run())
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("blocked", [True, False])
+def test_wrong_tls_version_reports_dns_without_retry(monkeypatch, blocked):
+    calls = []
+
+    def lookup(host):
+        assert host == "example.org"
+        if blocked:
+            return ("walledgarden.telekom.sk", [host], [])
+        raise socket.gaierror()
+
+    def fail(request):
+        calls.append(request)
+        raise httpx.ConnectError("[SSL: WRONG_VERSION_NUMBER]", request=request)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as client:
+            await Reader(client).get("https://example.org/")
+
+    monkeypatch.setattr(socket, "gethostbyname_ex", lookup)
+    with pytest.raises(httpx.ConnectError, match="example.org") as exc:
+        asyncio.run(run())
+    assert ("walledgarden.telekom.sk" in str(exc.value)) == blocked
+    assert "WRONG_VERSION_NUMBER" in str(exc.value)
+    assert len(calls) == 1 and exc.value.request == calls[0]

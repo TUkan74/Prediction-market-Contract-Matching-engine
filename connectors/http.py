@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import socket
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -55,6 +56,23 @@ class Reader:
                     delay = retry_delay(r.headers.get("retry-after"), attempt)
                     if delay > 30:
                         r.raise_for_status()
+            except httpx.ConnectError as error:
+                # Check local DNS only on this handshake failure. Never retry over HTTP.
+                if "WRONG_VERSION_NUMBER" not in str(error):
+                    raise
+                host = httpx.URL(url).host
+                try:
+                    canonical, _, _ = await asyncio.to_thread(socket.gethostbyname_ex, host)
+                except OSError:
+                    canonical = host
+                detail = f"TLS handshake failed for {host}"
+                if canonical.lower().rstrip(".") != host.lower().rstrip("."):
+                    detail += f". Local DNS resolves it to {canonical}"
+                if canonical.lower().startswith("walledgarden."):
+                    detail += ". The network appears to be filtering this domain"
+                else:
+                    detail += ". Check DNS, network filtering and HTTPS proxy settings"
+                raise httpx.ConnectError(f"{detail} ({error})", request=error.request) from error
             except (httpx.TimeoutException, httpx.ReadError):
                 if attempt == 2:
                     raise
