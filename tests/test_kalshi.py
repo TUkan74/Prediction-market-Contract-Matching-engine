@@ -15,6 +15,7 @@ MARKET = {
     "rules_secondary": "  In UTC.\n",
     "early_close_condition": "If confirmed",
     "floor_strike": 1,
+    "settlement_floor_dollars": "0.1000",
     "status": "finalized",
     "settlement_value_dollars": "0.0000",
     "result": "no",
@@ -50,6 +51,7 @@ def test_archived_market_and_both_parent_levels():
     assert c.series["ticker"] == "A"
     assert c.secondary == MARKET["rules_secondary"]
     assert c.terms["floor_strike"] == 1
+    assert c.terms["settlement_floor_dollars"] == "0.1000"
     assert c.settlement["settlement_value_dollars"] == "0.0000"
     assert c.clarification_status == "unsupported"
     assert set(c.issues) == {"contract_terms_url", "contract_url"}

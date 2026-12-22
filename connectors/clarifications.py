@@ -41,7 +41,7 @@ def parse_note(row: dict, market: str, parent: str | None) -> Note | None:
 async def collect_notes(reader: Reader, base: str, snapshot: Contract) -> None:
     notes: dict[str, Note] = {}
     parents = [required(event, "id") for event in snapshot.events]
-    incomplete = "event" in snapshot.issues or not parents
+    incomplete = not parents or any(k.split("/")[0] == "event" for k in snapshot.issues)
     checked = False
     for parent in [None, *parents]:
         params = {"event_id": parent} if parent else {"market_id": snapshot.market_id}
@@ -66,6 +66,11 @@ async def collect_notes(reader: Reader, base: str, snapshot: Contract) -> None:
                         note = parse_note(row, snapshot.market_id, parent)
                         if note is None:
                             continue
+                        if note.event_id and note.event_id not in parents:
+                            incomplete = True
+                            snapshot.issues[f"{key}/{offset + i}"] = (
+                                "Unverified parent on market note"
+                            )
                         if note.id in notes and notes[note.id] != note:
                             raise ValueError("Conflicting copies of clarification")
                         notes[note.id] = note

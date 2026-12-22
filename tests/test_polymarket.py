@@ -69,7 +69,7 @@ def test_v2_named_outcomes_and_missing_parent():
     c = run(routes, lambda p: p.get_contract("41", event_id="7"), "v2")
     assert c.terms["positionIds"] == ["202", "203"]
     assert c.outcomes == ["A", "B"]
-    assert not c.events and "event" in c.issues
+    assert not c.events and "event/7" in c.issues
     assert c.clarification_status == "partial"
     assert "tokens" not in c.settlement
 
@@ -93,3 +93,22 @@ def test_open_event_keeps_closed_children(version):
 
     result = run({"/events/keyset": page}, lambda p: p.discover("x%+"), version)
     assert result.items[0].event_id == "7" and result.next_cursor == "b"
+
+
+def test_missing_first_event_keeps_other_parent_and_flags_conflicting_payout():
+    routes = {
+        "/markets/41": dict(MARKET, events=[{"id": 6}, {"id": 7}]),
+        "/events/6": lambda r: httpx.Response(404),
+        "/events/7": EVENT,
+        "/markets/" + CONDITION: {
+            "condition_id": CONDITION,
+            "tokens": [
+                {"token_id": "101", "outcome": "No", "winner": True},
+                {"token_id": "102", "outcome": "Yes", "winner": False},
+            ],
+        },
+    }
+    c = run(routes, lambda p: p.get_contract("41"))
+    assert c.events[0]["id"] == "7"
+    assert "event/6" in c.issues and c.clarification_status == "partial"
+    assert "settlement" in c.issues and "tokens" not in c.settlement

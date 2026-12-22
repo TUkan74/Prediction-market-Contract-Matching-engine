@@ -133,13 +133,16 @@ class Polymarket:
         if not ids:
             raise ValueError("No parent event found. Supply the discovery event ID.")
         for parent in sorted(ids):
-            response = await self.reader.get(f"{GAMMA}/events/{parent}")
-            snapshot.sources[f"event/{parent}"] = response.source
-            event = response.json()
-            check_id(event, "id", parent)
-            if not any(required(m, "id") == snapshot.market_id for m in event["markets"]):
-                raise ValueError("Market absent from parent event")
-            snapshot.events.append(select(event, EVENT))
+            try:
+                response = await self.reader.get(f"{GAMMA}/events/{parent}")
+                snapshot.sources[f"event/{parent}"] = response.source
+                event = response.json()
+                check_id(event, "id", parent)
+                if not any(required(m, "id") == snapshot.market_id for m in event["markets"]):
+                    raise ValueError("Market absent from parent event")
+                snapshot.events.append({**select(event, EVENT), "id": parent})
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+                snapshot.issues[f"event/{parent}"] = str(error)
 
     async def _winner_flags(self, snapshot: Contract) -> None:
         condition = required(snapshot.terms, "conditionId")
@@ -150,8 +153,18 @@ class Polymarket:
         market = result.json()
         check_id(market, "condition_id", condition)
         tokens = market["tokens"]
-        if not tokens or not all(isinstance(t.get("winner"), bool) for t in tokens):
+        if (
+            not isinstance(tokens, list)
+            or not tokens
+            or not all(isinstance(t, dict) and isinstance(t.get("winner"), bool) for t in tokens)
+        ):
             raise ValueError("Missing native winner flags")
+        flags = {required(t, "token_id"): required(t, "outcome") for t in tokens}
+        ids = snapshot.terms.get("clobTokenIds")
+        if len(flags) != len(tokens) or (
+            ids and flags != dict(zip(ids, snapshot.outcomes, strict=True))
+        ):
+            raise ValueError("CLOB and Gamma token mappings disagree")
         snapshot.settlement["tokens"] = [select(t, "token_id outcome winner") for t in tokens]
         snapshot.settlement["clob_closed"] = market.get("closed")
         snapshot.terms["clob_description"] = market.get("description")

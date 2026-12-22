@@ -14,7 +14,8 @@ rules_primary rules_secondary early_close_condition can_close_early floor_strike
 custom_strike functional_strike strike_type yes_sub_title no_sub_title subtitle market_type
 open_time close_time expected_expiration_time latest_expiration_time expiration_time
 occurrence_datetime settlement_timer_seconds settlement_bounds_type settlement_bounds
-notional_value_dollars updated_time mve_selected_legs
+notional_value_dollars settlement_floor_dollars updated_time mve_selected_legs mve_collection_ticker
+allowed_leg_misses primary_participant_key is_provisional
 """
 SETTLEMENT = "status result settlement_value_dollars settlement_ts expiration_value"
 
@@ -102,6 +103,8 @@ class Kalshi:
             snapshot.issues["secondary"] = "Secondary rules field absent"
         if not snapshot.outcomes:
             snapshot.issues["outcomes"] = "Unverified market type"
+        if market.get("mve_collection_ticker"):
+            snapshot.issues["legs"] = "Component contracts need independent rule checks"
         try:
             event = await self._parent(snapshot, "event", parent, "event_ticker")
             snapshot.events.append({k: v for k, v in event.items() if k != "markets"})
