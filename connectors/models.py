@@ -30,7 +30,11 @@ class Page(BaseModel):
 
 class Note(BaseModel):
     id: str
-    market_id: str
+    market_id: str | None
+    scope: Literal["market", "event"]
+    state: str | None = None
+    question_id: str | None = None
+    scheduled_for: str | None = None
     content: str
     posted_at: str | None
     event_id: str | None = None
@@ -75,6 +79,8 @@ def select(data: dict, names: str) -> dict:
 
 
 def required(data: dict, name: str) -> str:
+    if not isinstance(data, dict):
+        raise TypeError(f"Expected an object containing {name}")
     value = data.get(name)
     if not isinstance(value, (str, int)) or isinstance(value, bool) or not str(value).strip():
         raise ValueError(f"Missing or invalid {name}")

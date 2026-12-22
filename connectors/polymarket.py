@@ -6,6 +6,7 @@ from typing import Literal
 
 import httpx
 
+from .clarifications import collect_notes
 from .http import Reader
 from .models import Contract, Listing, Page, check_id, required, select
 
@@ -106,6 +107,7 @@ class Polymarket:
             await self._parents(snapshot, market, event_id)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["event"] = str(error)
+        await collect_notes(self.reader, GAMMA, snapshot)
         if self.version == "v1" and market.get("closed"):
             try:
                 await self._winner_flags(snapshot)

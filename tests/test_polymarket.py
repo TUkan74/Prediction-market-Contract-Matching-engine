@@ -22,6 +22,8 @@ EVENT = {"id": "7", "description": "Event terms", "markets": [MARKET]}
 
 
 def run(routes, operation, version="v1"):
+    routes.setdefault("/market-clarifications", [])
+
     def serve(r):
         handler = routes[r.url.path]
         if callable(handler):
@@ -58,6 +60,7 @@ def test_v1_parent_lookup_and_native_settlement():
     assert c.primary == MARKET["description"]
     assert c.settlement["tokens"][1]["winner"]
     assert not c.issues
+    assert c.clarification_status == "empty"
 
 
 def test_v2_named_outcomes_and_missing_parent():
@@ -67,6 +70,7 @@ def test_v2_named_outcomes_and_missing_parent():
     assert c.terms["positionIds"] == ["202", "203"]
     assert c.outcomes == ["A", "B"]
     assert not c.events and "event" in c.issues
+    assert c.clarification_status == "partial"
     assert "tokens" not in c.settlement
 
 
