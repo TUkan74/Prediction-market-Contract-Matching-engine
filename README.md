@@ -1,5 +1,7 @@
 # Prediction market contract connectors
 
+[Phase 2 proposal · Database design, incremental sync and historical reconstruction](docs/phase-2-storage-and-sync.md)
+
 Phase 1 collects public contract rules and resolution evidence from Kalshi and Polymarket. No credentials, orders, price feeds, database or scheduler are needed. Both adapters share a [snapshot format](connectors/models.py) and a pooled async HTTP reader. Use one connector instance per collection run so cached documents are refreshed on the next run.
 
 ## Quick start
