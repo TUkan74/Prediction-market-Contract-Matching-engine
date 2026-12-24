@@ -54,7 +54,7 @@ fails or appears in `issues` for optional evidence. Live mode never substitutes 
 | `primary`, `secondary` | Exact published rule strings, including whitespace |
 | `terms`, `events`, `series` | Native parameters, outcome identifiers, parent rules and resolution references |
 | `documents` | Kalshi document type, content hash, source URL and text per PDF page |
-| `clarifications` | Scoped Gamma notes with IDs, native state, transaction metadata and text |
+| `clarifications` | Scoped notes and notices. Inspect `kind`, `scope` and `source_field` before using them |
 | `settlement` | Observed venue state and any reported payout evidence. A closed market alone establishes no winner |
 | `sources`, `issues` | Retrieval time, URL, status and digest for each successful response, plus incomplete lookups |
 
@@ -62,7 +62,24 @@ fails or appears in `issues` for optional evidence. Live mode never substitutes 
 
 [Market details](https://docs.kalshi.com/api-reference/market/get-market.md) fall back to [historical storage](https://docs.kalshi.com/getting_started/historical_data.md) on HTTP 404. The connector follows the event to its [series](https://docs.kalshi.com/api-reference/market/get-series.md) and extracts both the terms and certification PDFs from `assets.kalshi.com`. It keeps source references without crawling third-party sites. Blank pages or failed downloads require review. Extraction does not perform OCR or guarantee the layout of tables. The current document may differ from the document in effect when an old market traded.
 
-**Clarifications are unsupported on Kalshi.** Kalshi describes [Additional Details](https://help.kalshi.com/en/articles/13823824-additional-details) on market pages. I could not verify a corresponding feed in the [public API schema](https://docs.kalshi.com/openapi.yaml). Secondary rules alone cannot establish that no later note exists. Kalshi snapshots therefore always exit 2 with `--strict`.
+Kalshi describes [Additional Details](https://help.kalshi.com/en/articles/13823824-additional-details) on market pages. We can capture current evidence at three levels.
+
+| Scope | Public response | Example |
+| --- | --- | --- |
+| Market | Explicit clarification headings in `rules_primary` or `rules_secondary`. The note retains the entire field | [Which quarter determines a recession](https://external-api.kalshi.com/trade-api/v2/markets/KXNBERRECESSQ-Q2-2025) |
+| Event | [Event metadata](https://docs.kalshi.com/api-reference/events/get-event.md) under `product_metadata.important_info` | [DHS funding notice](https://external-api.kalshi.com/trade-api/v2/events/KXDHSFUNDING) |
+| Series | The same nested field in the series response | [Trade deal examples](https://external-api.kalshi.com/trade-api/v2/series/KXNEWDEAL) and [NYC temperature data revisions](https://external-api.kalshi.com/trade-api/v2/series/KXHIGHNY) |
+
+`kind=clarification` identifies an explicit rule heading. `kind=important_info` covers broader guidance, including settlement warnings and amendment links. The metadata subfields are observed in public responses and may change. The adapter retains distinct Markdown and plain-text variants, including repeated messages across scopes. The original objects remain in `events` and `series`. Use the source field, scope ticker and ID together. IDs starting with `derived:` are generated locally when no native ID exists. Kalshi posting times remain null. Dates in prose and IDs do not establish when the API published a notice.
+
+Linked PDFs appear under `documents` with a `notice/` prefix. In addition to Kalshi's asset host, the adapter accepts the Kalshi public document bucket at the observed clarification and regulatory notice paths. It skips unrelated hosts and records rejected PDF links in `issues`.
+
+**Coverage is partial.** No independent history of edits or removals was verified in the [public schema](https://docs.kalshi.com/openapi.yaml). An empty list means no notice was extracted. Keep the underlying rules available for review. A current series notice may postdate an archived market, and the same notice can appear at multiple scopes. Kalshi snapshots continue to exit 2 with `--strict`.
+
+```powershell
+& $py -m connectors kalshi get KXNBERRECESSQ-Q2-2025 | ConvertFrom-Json |
+    Select-Object -ExpandProperty clarifications | Format-List scope,kind,source_field,content
+```
 
 ### Polymarket
 
@@ -72,7 +89,7 @@ Use separate V1 and V2 [discovery](https://docs.polymarket.com/market-data/disco
 | --- | --- |
 | `present` | All requested pages checked and relevant notes found |
 | `empty` | All requested pages checked and no relevant notes returned |
-| `partial` | Some evidence was available, but a page, row or parent could not be verified |
+| `partial` | Current Kalshi fields only, or an incomplete Gamma lookup |
 | `unavailable` | No successful clarification lookup or usable notes |
 | `unsupported` | No verified venue interface for independent notes |
 

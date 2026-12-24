@@ -26,6 +26,29 @@ def test_kalshi_live():
     asyncio.run(run())
 
 
+@pytest.mark.parametrize(
+    ("ticker", "field"),
+    [
+        ("KXNBERRECESSQ-Q2-2025", "market.rules_secondary"),
+        ("KXDHSFUNDING-26MAR20", "event.product_metadata.important_info.markdown"),
+        ("KXNEWDEAL-JAN01", "series.product_metadata.important_info.markdown"),
+    ],
+)
+def test_kalshi_current_notices(ticker, field):
+    async def run():
+        async with httpx.AsyncClient(timeout=20) as client:
+            c = await Kalshi(Reader(client)).get_contract(ticker)
+            assert c.clarification_status == "partial"
+            assert any(n.source_field == field and n.content for n in c.clarifications), c.issues
+            if ticker == "KXNEWDEAL-JAN01":
+                assert any(
+                    doc.kind.startswith(f"notice/{field}/") and any(doc.pages)
+                    for doc in c.documents
+                ), c.issues
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("version", ["v1", "v2"])
 def test_polymarket_live(version):
     async def run():
