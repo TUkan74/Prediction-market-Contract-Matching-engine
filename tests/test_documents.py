@@ -6,7 +6,7 @@ from pypdf import PdfWriter
 
 from connectors.documents import Documents
 from connectors.http import Reader
-from connectors.models import Contract
+from connectors.models import Contract, Note
 
 
 def test_bad_pdf_and_external_url_are_visible():
@@ -67,3 +67,35 @@ def test_blank_page_kept_and_identical_urls_downloaded_once():
 
     asyncio.run(run())
     assert len(calls) == 1
+
+
+def test_notice_pdf_paths_parentheses_and_duplicate_links():
+    root = "https://kalshi-public-docs.s3.amazonaws.com"
+    url = root + "/regulatory/notices/Example%20(for%20posting).pdf"
+    second = "https://kalshi-public-docs.s3.us-east-1.amazonaws.com/market-clarification-docs/X.pdf"
+    calls = []
+
+    def serve(r):
+        calls.append(str(r.url))
+        return httpx.Response(404)
+
+    async def run():
+        snapshot = example("https://assets.kalshi.com/x.pdf")
+        snapshot.clarifications.append(
+            Note(
+                id="a",
+                scope="series",
+                series_id="A",
+                market_id=None,
+                posted_at=None,
+                source_field="series.product_metadata.important_info.markdown",
+                content=f"([Link]({url})). {second} {url} {root}/elsewhere/a.pdf https://other.example/x.pdf",
+            )
+        )
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            await Documents(Reader(client)).attach_notices(snapshot)
+        assert len(snapshot.issues) == 4
+        assert sum("Unapproved" in reason for reason in snapshot.issues.values()) == 2
+
+    asyncio.run(run())
+    assert calls == [url, second]

@@ -109,22 +109,25 @@ class Kalshi:
             snapshot.issues["outcomes"] = "Unverified market type"
         if market.get("mve_collection_ticker"):
             snapshot.issues["legs"] = "Component contracts need independent rule checks"
+        await self._parents(snapshot, parent)
+        collect_kalshi_notes(snapshot)
+        await self.documents.attach_notices(snapshot)
+        return snapshot
+
+    async def _parents(self, snapshot: Contract, parent: str) -> None:
         try:
             event = await self._parent(snapshot, "event", parent, "event_ticker")
             snapshot.events.append({k: v for k, v in event.items() if k != "markets"})
             series_id = required(event, "series_ticker")
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["event"] = str(error)
-            collect_kalshi_notes(snapshot)
-            return snapshot
+            return
         try:
             snapshot.series = await self._parent(snapshot, "series", series_id, "ticker")
             for kind in ("contract_terms_url", "contract_url"):
                 await self.documents.attach(snapshot, kind)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["series"] = str(error)
-        collect_kalshi_notes(snapshot)
-        return snapshot
 
     async def _parent(self, snapshot: Contract, kind: str, ticker: str, key: str) -> dict:
         endpoint = "events" if kind == "event" else "series"
