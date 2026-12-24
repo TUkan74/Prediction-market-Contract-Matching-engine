@@ -31,7 +31,10 @@ class Page(BaseModel):
 class Note(BaseModel):
     id: str
     market_id: str | None
-    scope: Literal["market", "event"]
+    scope: Literal["market", "event", "series"]
+    kind: Literal["clarification", "important_info"] = "clarification"
+    series_id: str | None = None
+    source_field: str | None = None
     state: str | None = None
     question_id: str | None = None
     scheduled_for: str | None = None

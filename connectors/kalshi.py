@@ -6,6 +6,7 @@ import httpx
 
 from .documents import Documents
 from .http import MissingCapture, Response, SourceReader
+from .kalshi_notes import collect_kalshi_notes
 from .models import Contract, Listing, Page, check_id, required, select
 
 BASE = "https://external-api.kalshi.com/trade-api/v2"
@@ -97,7 +98,7 @@ class Kalshi:
             outcomes=["yes", "no"] if market.get("market_type") == "binary" else [],
             terms=select(market, TERMS + " event_ticker"),
             settlement=select(market, SETTLEMENT),
-            clarification_status="unsupported",
+            clarification_status="partial",
             sources={"market": response.source},
         )
         if not (snapshot.primary or "").strip():
@@ -114,6 +115,7 @@ class Kalshi:
             series_id = required(event, "series_ticker")
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["event"] = str(error)
+            collect_kalshi_notes(snapshot)
             return snapshot
         try:
             snapshot.series = await self._parent(snapshot, "series", series_id, "ticker")
@@ -121,6 +123,7 @@ class Kalshi:
                 await self.documents.attach(snapshot, kind)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
             snapshot.issues["series"] = str(error)
+        collect_kalshi_notes(snapshot)
         return snapshot
 
     async def _parent(self, snapshot: Contract, kind: str, ticker: str, key: str) -> dict:
