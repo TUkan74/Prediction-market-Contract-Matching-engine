@@ -10,9 +10,10 @@ dependencies = ["httpx>=0.28,<1", "pydantic>=2.10,<3", "pypdf>=6,<8"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.12"]
+storage = ["SQLAlchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2"]
 
 [tool.setuptools]
-packages = ["connectors"]
+packages = ["connectors", "storage", "migrations", "migrations.versions"]
 
 [tool.ruff]
 line-length = 100
