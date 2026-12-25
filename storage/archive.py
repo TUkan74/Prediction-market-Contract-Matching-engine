@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import stat
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -34,10 +35,15 @@ def _directory(path: Path) -> None:
         _sync(path.parent)
 
 
+def open_regular(path: Path) -> BinaryIO:
+    """Reject links, directories and special files such as blocking pipes."""
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError(f"Expected a regular file at {path}")
+    return path.open("rb")
+
+
 def _verify(path: Path, digest: str, length: int) -> None:
-    if path.is_symlink():
-        raise ValueError(f"Unexpected symlink at {path}")
-    with path.open("rb") as file:
+    with open_regular(path) as file:
         if os.fstat(file.fileno()).st_size != length:
             raise ValueError(f"Length mismatch for {digest}")
         if hashlib.file_digest(file, "sha256").hexdigest() != digest:
@@ -71,7 +77,7 @@ class Archive:
 
     def read(self, digest: str, length: int | None = None) -> bytes:
         path = self.path(digest)
-        with path.open("rb") as file:
+        with open_regular(path) as file:
             if length is not None and os.fstat(file.fileno()).st_size != length:
                 raise ValueError(f"Length mismatch for {digest}")
             body = file.read()

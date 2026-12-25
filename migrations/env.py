@@ -12,7 +12,11 @@ def migrate(connection: Connection) -> None:
         context.run_migrations()
 
 
-if "connection" in context.config.attributes:
+if context.is_offline_mode():
+    context.configure(dialect_name="postgresql", literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
+elif "connection" in context.config.attributes:
     migrate(context.config.attributes["connection"])
 else:
     engine = database()

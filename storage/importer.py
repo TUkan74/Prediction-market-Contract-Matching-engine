@@ -11,7 +11,7 @@ from sqlalchemy import Connection, Engine, text
 
 from connectors.models import Source
 
-from .archive import Archive, validate_digest
+from .archive import Archive, open_regular, validate_digest
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ def _stage(directory: Path, archive: Archive) -> tuple[str, list[dict], dict[str
     rows = []
     lengths = {}
     manifest = directory / "sources.jsonl"
-    with manifest.open("rb") as lines:
+    with open_regular(manifest) as lines:
         for ordinal, line in enumerate(lines, start=1):
             hasher.update(line)
             try:
@@ -40,10 +40,7 @@ def _stage(directory: Path, archive: Archive) -> tuple[str, list[dict], dict[str
                     raise ValueError("Observation time requires a timezone")
                 digest = validate_digest(source.sha256)
                 if digest not in lengths:
-                    path = directory / digest
-                    if path.is_symlink() or not path.is_file():
-                        raise ValueError(f"Expected a regular capture file for {digest}")
-                    with path.open("rb") as body:
+                    with open_regular(directory / digest) as body:
                         lengths[digest] = archive.put(body, digest).byte_length
                 rows.append(
                     {

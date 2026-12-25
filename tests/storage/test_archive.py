@@ -53,3 +53,11 @@ def test_interrupted_write(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="interrupted"):
         archive.put(BytesIO(b"complete"))
     assert not any(path.is_file() for path in tmp_path.rglob("*"))
+
+
+def test_rejects_non_regular_objects(tmp_path):
+    archive = Archive(tmp_path)
+    digest = "0" * 64
+    archive.path(digest).mkdir(parents=True)
+    with pytest.raises(ValueError, match="regular file"):
+        archive.read(digest)
