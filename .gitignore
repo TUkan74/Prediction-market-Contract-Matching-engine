@@ -7,3 +7,7 @@ build/
 dist/
 .env
 captures/
+/plans/
+evidence/
+imports/
+*.dump

@@ -12,6 +12,8 @@ from typing import Protocol
 
 import httpx
 
+from storage.archive import save_capture
+
 from .models import Source
 
 
@@ -106,7 +108,6 @@ class Reader:
         return Response(source, bytes(body))
 
     def _save(self, source: Source, body: bytearray) -> None:
-        path = self.archive / source.sha256
-        path.write_bytes(body)
+        save_capture(self.archive, body, source.sha256)
         with (self.archive / "sources.jsonl").open("a", encoding="utf-8") as log:
             log.write(source.model_dump_json() + "\n")

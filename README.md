@@ -49,6 +49,34 @@ so replay computes their hashes locally. Use a separate directory for each run. 
 request occurs more than once in a manifest, the last entry wins. An uncaptured request
 fails or appears in `issues` for optional evidence. Live mode never substitutes saved data.
 
+## Optional evidence storage
+
+Phase 2.1 imports frozen Phase 1 capture directories into PostgreSQL and a
+SHA-256 file archive. Each line gets its own fetch ID, even when the URL,
+timestamp and body repeat. Imports and historical reads work offline.
+
+Follow the [setup and recovery guide](docs/phase-2-1-storage.md) to create a
+database and choose a persistent evidence directory. With the virtual environment
+active, these examples use Bash and local PostgreSQL authentication.
+
+```bash
+python -m pip install -e ".[dev,storage]"
+export STORAGE_DATABASE_URL=postgresql+psycopg:///contract_pilot
+export STORAGE_EVIDENCE_ROOT="$PWD/evidence"
+python -m storage upgrade
+python -m storage import captures/kalshi
+python -m storage stats
+python -m storage verify
+python -m storage fetch 1
+python -m storage body "$digest"  # Set digest to a returned body_sha256 first
+```
+
+Replace the example ID and digest with values from your database. Both read
+commands verify the bytes and return JSON with a Base64 body. The importer
+preserves the original capture. An identical manifest adds zero records on retry.
+Pause imports during verification. Exit 2 indicates integrity findings and exit 1
+indicates an operational failure. Historical rule projections come in Phase 2.2.
+
 ## What to inspect
 
 | Field | Meaning |
@@ -124,12 +152,14 @@ Generate the JSON schema with `Contract.model_json_schema()` from `connectors.mo
 
 ## Verification
 
+For PostgreSQL tests, install the storage extra and set `STORAGE_TEST_DATABASE_URL` to a separate test database as described in the [guide](docs/phase-2-1-storage.md#verification).
+
 The default tests are offline and use synthetic cases, including nonempty and paginated clarifications. The live checks issue public GETs, including [Polymarket's documented clarification example](https://docs.polymarket.com/market-data/market-details.md#market-clarifications). External network errors are test failures.
 
 ```powershell
 $env:LIVE = "1"
 try { & $py -m pytest -q tests/test_live.py } finally { Remove-Item Env:LIVE }
-.\.venv\Scripts\ruff.exe check connectors tests
+.\.venv\Scripts\ruff.exe check connectors storage migrations tests
 ```
 
 The HTTP reader bounds response bodies to 32 MiB, retries selected transient failures and stops on redirects. Limit concurrent calls externally for bulk use. Durable checkpoints, cross-run revision history, scheduling and a hosted read API belong to later phases.

@@ -65,3 +65,19 @@ def test_wrong_tls_version_reports_dns_without_retry(monkeypatch, blocked):
     assert ("walledgarden.telekom.sk" in str(exc.value)) == blocked
     assert "WRONG_VERSION_NUMBER" in str(exc.value)
     assert len(calls) == 1 and exc.value.request == calls[0]
+
+
+def test_corrupt_capture_is_preserved_without_logging_success(tmp_path):
+    async def run():
+        transport = httpx.MockTransport(lambda r: httpx.Response(200, content=b"original"))
+        async with httpx.AsyncClient(transport=transport) as client:
+            reader = Reader(client, tmp_path)
+            result = await reader.get("https://example.org/")
+            path = tmp_path / result.source.sha256
+            path.write_bytes(b"tampered")
+            with pytest.raises(ValueError, match="Digest mismatch"):
+                await reader.get("https://example.org/")
+            assert path.read_bytes() == b"tampered"
+            assert len((tmp_path / "sources.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+
+    asyncio.run(run())

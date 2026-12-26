@@ -1,6 +1,6 @@
 # Phase 2 · Contract history and incremental sync
 
-**Status** — Proposed for review. No database or recurring jobs have been created.
+**Status** — [Phase 2.1](phase-2-1-storage.md) implements PostgreSQL evidence storage and offline imports. Historical projections, sync and recurring jobs remain proposed.
 
 The test for this phase is whether we can pick a market and a past decision time, reconstruct the rule text, notices and PDFs available to our system then, and show exactly what changed afterwards. A later correction must leave the earlier answer reproducible.
 
@@ -151,4 +151,4 @@ Each row is a reviewable milestone. Split migrations, behavior and tests into fo
 | 5 | Historical export and change feed | Freeze a dataset, ingest later edits and settlement corrections, then reproduce the original manifest and inputs exactly |
 | 6 | Dagster schedules and a 24-hour pilot | Report request cost, storage growth, stale coverage, lag, failed checks and discrepancies found by reconciliation. Restore a database backup and verify referenced objects |
 
-**First implementation target** — Run one local PostgreSQL instance and prove historical reconstruction from the existing captures plus controlled edits. Once those tests pass, enable scheduled live collection. Keep the matching engine, platform HTTP server, trading operations and order-book ingestion outside Phase 2.
+**Next target** — Prove historical rule reconstruction from stored captures plus controlled edits. Once those tests pass, enable scheduled live collection. Keep the matching engine, platform HTTP server, trading operations and order-book ingestion outside Phase 2.
