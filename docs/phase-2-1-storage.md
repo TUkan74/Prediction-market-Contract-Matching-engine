@@ -157,8 +157,13 @@ For the original Kalshi benchmark, start with an empty database and archive,
 import the three directories twice and compare stats after each pass. Expect
 54 fetches, 39 URLs, 41 distinct verified bodies, no findings and no new batches
 on retry. The query above should return three fetches with two digests.
-These expectations still need confirmation with the original captures.
-The development recovery drill used synthetic data with those counts.
+
+The original captures passed this benchmark on 2026-12-26 with PostgreSQL
+18.7. Re-import added zero fetches or batches. After an isolated restore of
+the database dump and evidence files, all 54 fetches matched the original
+URLs, observation times, HTTP statuses and response bytes. The two market
+payloads for `KXELONMARS-99` differed only in `yes_ask_size_fp` and
+`yes_bid_size_fp`.
 
 ## Backup and restore drill
 
